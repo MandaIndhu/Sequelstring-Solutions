@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>AI Research Assistant</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #f4f6f8;
+}
+
+header {
+    background: #111827;
+    color: white;
+    padding: 20px 40px;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header p {
+    margin-bottom: 0;
+    color: #d1d5db;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+}
+
+input,
+select,
+button {
+    padding: 12px;
+    margin: 5px 0;
+    box-sizing: border-box;
+}
+
+input[type="text"] {
+    width: 75%;
+}
+
+button {
+    background: #111827;
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+.document {
+    border-bottom: 1px solid #ddd;
+    padding: 10px 0;
+}
+
+.answer {
+    white-space: pre-wrap;
+    background: #f8fafc;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 5px;
+}
+
+.source {
+    background: #eef2ff;
+    padding: 8px;
+    margin: 5px 0;
+}
+
+.status {
+    margin-top: 10px;
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+<header>
+
+<h1>AI Research & Knowledge Assistant</h1>
+
+<p>
+Upload, search and understand research documents using AI.
+</p>
+
+</header>
+
+
+<div class="container">
+
+
+<!-- UPLOAD -->
+
+<div class="card">
+
+<h2>Upload PDF</h2>
+
+<input
+type="file"
+id="pdfFile"
+accept=".pdf">
+
+<button onclick="uploadPDF()">
+Upload Document
+</button>
+
+<div
+id="uploadStatus"
+class="status">
+</div>
+
+</div>
+
+
+<!-- DOCUMENTS -->
+
+<div class="card">
+
+<h2>Uploaded Documents</h2>
+
+<button onclick="loadDocuments()">
+Refresh
+</button>
+
+<div id="documents"></div>
+
+</div>
+
+
+<!-- SEARCH -->
+
+<div class="card">
+
+<h2>Semantic Search</h2>
+
+<input
+type="text"
+id="searchQuery"
+placeholder="Search the knowledge base">
+
+<button onclick="searchDocuments()">
+Search
+</button>
+
+<div id="searchResults"></div>
+
+</div>
+
+
+<!-- AI CHAT -->
+
+<div class="card">
+
+<h2>Ask AI</h2>
+
+<input
+type="text"
+id="question"
+placeholder="Ask a question about your documents">
+
+<button onclick="askAI()">
+Ask
+</button>
+
+<div
+id="answer"
+class="answer">
+</div>
+
+<div id="sources"></div>
+
+</div>
+
+
+<!-- SUMMARIZATION -->
+
+<div class="card">
+
+<h2>Document Summary</h2>
+
+<select id="summaryDocument">
+
+<option value="">
+Select document
+</option>
+
+</select>
+
+<button onclick="summarizeDocument()">
+Summarize
+</button>
+
+<div
+id="summary"
+class="answer">
+</div>
+
+</div>
+
+
+<!-- COMPARISON -->
+
+<div class="card">
+
+<h2>Compare Documents</h2>
+
+<p>
+Enter two document IDs.
+</p>
+
+<input
+type="text"
+id="doc1"
+placeholder="Document ID 1">
+
+<input
+type="text"
+id="doc2"
+placeholder="Document ID 2">
+
+<button onclick="compareDocuments()">
+Compare
+</button>
+
+<div
+id="comparison"
+class="answer">
+</div>
+
+</div>
+
+
+<!-- ANALYTICS -->
+
+<div class="card">
+
+<h2>Analytics</h2>
+
+<button onclick="loadAnalytics()">
+View Analytics
+</button>
+
+<div id="analytics"></div>
+
+</div>
+
+
+</div>
+
+
+<script>
+
+const API =
+    "http://127.0.0.1:8000";
+
+
+// --------------------------------
+// UPLOAD
+// --------------------------------
+
+async function uploadPDF() {
+
+    const fileInput =
+        document.getElementById("pdfFile");
+
+    const status =
+        document.getElementById(
+            "uploadStatus"
+        );
+
+    if (!fileInput.files.length) {
+
+        alert("Please select a PDF");
+
+        return;
+    }
+
+    const formData =
+        new FormData();
+
+    formData.append(
+        "file",
+        fileInput.files[0]
+    );
+
+    status.innerText =
+        "Processing document...";
+
+    try {
+
+        const response =
+            await fetch(
+                API + "/upload",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+        const data =
+            await response.json();
+
+        if (!response.ok) {
+
+            status.innerText =
+                data.detail ||
+                "Upload failed";
+
+            return;
+        }
+
+        status.innerText =
+            "Uploaded successfully. " +
+            "Category: " +
+            data.category;
+
+        loadDocuments();
+
+    }
+
+    catch (error) {
+
+        status.innerText =
+            "Backend connection failed";
+    }
+}
+
+
+// --------------------------------
+// DOCUMENTS
+// --------------------------------
+
+async function loadDocuments() {
+
+    const response =
+        await fetch(
+            API + "/documents"
+        );
+
+    const documents =
+        await response.json();
+
+    const container =
+        document.getElementById(
+            "documents"
+        );
+
+    const select =
+        document.getElementById(
+            "summaryDocument"
+        );
+
+    container.innerHTML = "";
+
+    select.innerHTML =
+        '<option value="">' +
+        'Select document' +
+        '</option>';
+
+    documents.forEach(doc => {
+
+        container.innerHTML += `
+            <div class="document">
+
+                <strong>
+                    ${doc.name}
+                </strong>
+
+                <br>
+
+                ID: ${doc.id}
+
+                |
+                Pages: ${doc.pages}
+
+                |
+                Chunks: ${doc.chunks}
+
+                <br>
+
+                Category:
+                ${doc.category}
+
+                |
+                Status:
+                ${doc.status}
+
+                <br>
+
+                <button
+                onclick="deleteDocument(${doc.id})">
+
+                    Delete
+
+                </button>
+
+            </div>
+        `;
+
+        select.innerHTML += `
+            <option value="${doc.id}">
+                ${doc.name}
+            </option>
+        `;
+    });
+}
+
+
+async function deleteDocument(id) {
+
+    if (!confirm(
+        "Delete this document?"
+    )) {
+        return;
+    }
+
+    await fetch(
+        API + "/documents/" + id,
+        {
+            method: "DELETE"
+        }
+    );
+
+    loadDocuments();
+}
+
+
+// --------------------------------
+// SEARCH
+// --------------------------------
+
+async function searchDocuments() {
+
+    const query =
+        document.getElementById(
+            "searchQuery"
+        ).value;
+
+    if (!query) {
+
+        alert("Enter search text");
+
+        return;
+    }
+
+    const response =
+        await fetch(
+            API + "/search",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                    "application/json"
+                },
+
+                body: JSON.stringify({
+                    query: query
+                })
+            }
+        );
+
+    const data =
+        await response.json();
+
+    const output =
+        document.getElementById(
+            "searchResults"
+        );
+
+    output.innerHTML = "";
+
+    data.results.forEach(result => {
+
+        output.innerHTML += `
+            <div class="source">
+
+                <strong>
+                    ${result.document}
+                </strong>
+
+                — Page ${result.page}
+
+                <p>
+                    ${result.text}
+                </p>
+
+            </div>
+        `;
+    });
+}
+
+
+// --------------------------------
+// ASK AI
+// --------------------------------
+
+async function askAI() {
+
+    const question =
+        document.getElementById(
+            "question"
+        ).value;
+
+    if (!question) {
+
+        alert("Enter a question");
+
+        return;
+    }
+
+    document.getElementById(
+        "answer"
+    ).innerText =
+        "Thinking...";
+
+    const response =
+        await fetch(
+            API + "/ask",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                    "application/json"
+                },
+
+                body: JSON.stringify({
+                    question: question,
+                    session_id:
+                    "student-session"
+                })
+            }
+        );
+
+    const data =
+        await response.json();
+
+    document.getElementById(
+        "answer"
+    ).innerText =
+        data.answer;
+
+    const sources =
+        document.getElementById(
+            "sources"
+        );
+
+    sources.innerHTML =
+        "<h3>Sources</h3>";
+
+    data.sources.forEach(source => {
+
+        sources.innerHTML += `
+            <div class="source">
+
+                ${source.document}
+
+                — Page
+                ${source.page}
+
+            </div>
+        `;
+    });
+}
+
+
+// --------------------------------
+// SUMMARIZE
+// --------------------------------
+
+async function summarizeDocument() {
+
+    const id =
+        document.getElementById(
+            "summaryDocument"
+        ).value;
+
+    if (!id) {
+
+        alert(
+            "Select a document"
+        );
+
+        return;
+    }
+
+    document.getElementById(
+        "summary"
+    ).innerText =
+        "Generating summary...";
+
+    const response =
+        await fetch(
+            API + "/summarize",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                    "application/json"
+                },
+
+                body: JSON.stringify({
+                    document_id:
+                    Number(id)
+                })
+            }
+        );
+
+    const data =
+        await response.json();
+
+    document.getElementById(
+        "summary"
+    ).innerText =
+        data.summary;
+}
+
+
+// --------------------------------
+// COMPARE
+// --------------------------------
+
+async function compareDocuments() {
+
+    const doc1 =
+        Number(
+            document.getElementById(
+                "doc1"
+            ).value
+        );
+
+    const doc2 =
+        Number(
+            document.getElementById(
+                "doc2"
+            ).value
+        );
+
+    if (!doc1 || !doc2) {
+
+        alert(
+            "Enter both document IDs"
+        );
+
+        return;
+    }
+
+    document.getElementById(
+        "comparison"
+    ).innerText =
+        "Comparing documents...";
+
+    const response =
+        await fetch(
+            API + "/compare",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                    "application/json"
+                },
+
+                body: JSON.stringify({
+                    document_ids:
+                    [doc1, doc2]
+                })
+            }
+        );
+
+    const data =
+        await response.json();
+
+    document.getElementById(
+        "comparison"
+    ).innerText =
+        data.comparison;
+}
+
+
+// --------------------------------
+// ANALYTICS
+// --------------------------------
+
+async function loadAnalytics() {
+
+    const response =
+        await fetch(
+            API + "/analytics"
+        );
+
+    const data =
+        await response.json();
+
+    document.getElementById(
+        "analytics"
+    ).innerHTML = `
+
+        <p>
+            Documents:
+            <strong>
+                ${data.total_documents}
+            </strong>
+        </p>
+
+        <p>
+            Chunks:
+            <strong>
+                ${data.total_chunks}
+            </strong>
+        </p>
+
+        <p>
+            Embeddings:
+            <strong>
+                ${data.total_embeddings}
+            </strong>
+        </p>
+
+        <p>
+            Questions Answered:
+            <strong>
+                ${data.questions_answered}
+            </strong>
+        </p>
+    `;
+}
+
+
+loadDocuments();
+
+</script>
+
+</body>
+
+</html>
